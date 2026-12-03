@@ -82,16 +82,36 @@ def main():
     # ---------- Table 3: mitigation
     L = [f"**Table 3.** API-name pseudo-relevance feedback (API-PRF) as a mitigation (Coverage@20; {doms}; n={n}). "
          "API identifiers are mined from the hybrid top-10 and injected into the query; no labels or LLM. "
-         "Gap closed = (PRF − base) / (H3 oracle − base). † PRF differs from base, p<0.05.\n",
-         "| Retriever | Level | Base | +API-PRF | Δ | Gap to H3 closed |", "|---|---|---|---|---|---|"]
+         "*Naive* = any identifier-like token (10 terms); *filtered* = code identifiers only, no hosts/file names/"
+         "acronyms, rarer terms, ≤5. *Selective* = apply filtered API-PRF only when the query contains no API "
+         "identifiers (decided from the query alone). Gap closed (filtered) = (PRF − base) / (H3 oracle − base). "
+         "† differs from base, p<0.05.\n",
+         "| Retriever | Level | Base | +naive PRF | Δ | +filtered API-PRF | Δ | Gap closed | +selective | Δ |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
+    variants = {r["domain"]: json.load(open(RESULTS / f"variants_ext_{r['domain']}.json", encoding="utf-8"))
+                for r in runs}
+
+    def selective(level, system):
+        out = []
+        for r in runs:
+            b = r["levels"][level][system][M]
+            p = r["levels"][f"{level}+PRF"][system][M]
+            v = variants[r["domain"]][level]
+            out += [p[q] if not identifiers(v[q]) else b[q] for q in sorted(b)]
+        return out
+
     for s in systems:
         h3 = mean(pooled(runs, "H3", s))
         for lvl in ["H0", "H1", "H2"]:
-            base, prf = pooled(runs, lvl, s), pooled(runs, f"{lvl}+PRF", s)
+            base = pooled(runs, lvl, s)
+            naive, prf = pooled(runs, f"{lvl}+PRFnaive", s), pooled(runs, f"{lvl}+PRF", s)
+            sel = selective(lvl, s)
             gap = h3 - mean(base)
             closed = (mean(prf) - mean(base)) / gap if gap > 1e-9 else float("nan")
-            L.append(f"| {NAMES[s]} | {lvl} | {mean(base):.3f} | {mean(prf):.3f} | "
-                     f"{mean(prf) - mean(base):+.3f}{star(paired_p(prf, base))} | {closed:+.0%} |")
+            L.append(f"| {NAMES[s]} | {lvl} | {mean(base):.3f} | {mean(naive):.3f} | "
+                     f"{mean(naive) - mean(base):+.3f}{star(paired_p(naive, base))} | {mean(prf):.3f} | "
+                     f"{mean(prf) - mean(base):+.3f}{star(paired_p(prf, base))} | {closed:+.0%} | "
+                     f"{mean(sel):.3f} | {mean(sel) - mean(base):+.3f}{star(paired_p(sel, base))} |")
     (RESULTS / f"table_mitigation{sfx}.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L), "\n")
 

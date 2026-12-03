@@ -90,14 +90,16 @@ def main():
                 for s in out["levels"][level] if s != "stats"), flush=True)
 
         for base in ["H0", "H1", "H2"]:
-            expanded = {q: api_prf(variants[base][q], titles[q],
-                                   [text[d] for d in hybrid_runs[base][q][:PRF_K]], vocab) for q in qids}
-            variants[f"{base}+PRF"] = expanded
-            lvl = f"{base}+PRF"
-            out["levels"][lvl], _ = run_level(expanded)
-            print(f"[{domain}] {lvl:7s} cov@20 " + " ".join(
-                f"{s}={M.mean(out['levels'][lvl][s]['coverage@20']):.3f}"
-                for s in out["levels"][lvl] if s != "stats"), flush=True)
+            for name, filt in [("PRFnaive", False), ("PRF", True)]:
+                lvl = f"{base}+{name}"
+                expanded = {q: api_prf(variants[base][q], titles[q],
+                                       [text[d] for d in hybrid_runs[base][q][:PRF_K]], vocab,
+                                       filtered=filt) for q in qids}
+                variants[lvl] = expanded
+                out["levels"][lvl], _ = run_level(expanded)
+                print(f"[{domain}] {lvl:12s} cov@20 " + " ".join(
+                    f"{s}={M.mean(out['levels'][lvl][s]['coverage@20']):.3f}"
+                    for s in out["levels"][lvl] if s != "stats"), flush=True)
 
         json.dump(out, open(RESULTS / f"per_query_ext_{domain}_{args.tag}.json", "w"), indent=1)
         json.dump(variants, open(RESULTS / f"variants_ext_{domain}.json", "w", encoding="utf-8"), indent=1)

@@ -75,15 +75,40 @@ def near_miss_variants(queries: List[dict], vocab: CorpusVocab, seed: int = 13, 
     return out
 
 
+_NOT_API = re.compile(
+    r"(^www\.|\.(com|org|net|io|ai|dev|edu|gov|co|ly|me)$|"              # hosts / URLs
+    r"\.(md|rst|txt|ya?ml|json|toml|cfg|ini|png|jpe?g|gif|svg|avif|webp|pt|pth|onnx|"
+    r"ipynb|html?|csv|zip|tar|gz|lock|xml|tscn|tres|godot|import)$)", re.I)  # file names
+
+
+def looks_like_api(ident: str) -> bool:
+    """Reject hosts, file names, and plain words/acronyms (e.g. 'YOLO', 'BibTeX')."""
+    if _NOT_API.search(ident):
+        return False
+    core = ident.lstrip("@$")
+    if re.fullmatch(r"[A-Z0-9]+", core) or len(core) < 4:
+        return False          # bare acronyms ('YOLO') and very short tokens
+    return True
+
+
 def api_prf(query: str, title: str, top_docs: List[str], vocab: CorpusVocab,
-            n_terms: int = 10, min_docs: int = 2) -> str:
-    """Inject the n most indicative API identifiers from the top-ranked docs."""
+            n_terms: int = 10, min_docs: int = 2, filtered: bool = False) -> str:
+    """Inject the most indicative API identifiers from the top-ranked docs.
+
+    filtered=False : naive identifier PRF (10 terms, df < 5%).
+    filtered=True  : API-PRF - only code-like identifiers (no hosts/file names/plain words),
+                     rarer terms (df < 1%), and at most 5 of them, to limit query drift.
+    """
     present = set(identifiers(query))
     counts: Counter = Counter()
     for d in top_docs:
         counts.update(set(identifiers(d[:4000])))
+    max_df = (0.01 if filtered else 0.05) * vocab.n_docs
+    if filtered:
+        n_terms = min(n_terms, 5)
     scored = [(c * vocab.idf(i), i) for i, c in counts.items()
-              if c >= min_docs and i not in present and vocab.df.get(i, 0) < 0.05 * vocab.n_docs]
+              if c >= min_docs and i not in present and vocab.df.get(i, 0) < max_df
+              and (not filtered or looks_like_api(i))]
     terms = [i for _, i in sorted(scored, reverse=True)[:n_terms]]
     if not terms:
         return query
