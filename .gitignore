@@ -9,3 +9,7 @@ results/variants_*.json
 outreach/
 .claude/
 results/run_log*.txt
+
+# paper drafts stay private until submission
+paper/
+paper_overleaf.zip
