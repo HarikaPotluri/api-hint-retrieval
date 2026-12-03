@@ -49,6 +49,16 @@ class APIKG:
             path = did[: m.start()] if m else did
             if path.endswith(".py"):
                 files[path].append((int(m.group(1)) if m else 0, did, text))
+        # Godot-style XML class reference (doc/classes/*.xml): class, inherits, methods, members
+        xml_files: Dict[str, list] = defaultdict(list)
+        for did, text in zip(doc_ids, docs):
+            m = _SPAN.search(did)
+            path = did[: m.start()] if m else did
+            if path.endswith(".xml") and "/doc/classes/" in path:
+                xml_files[path].append((int(m.group(1)) if m else 0, did, text))
+        for path, parts in xml_files.items():
+            parts.sort()
+            kg._add_class_xml("".join(t for _, _, t in parts), path, [d for _, d, _ in parts])
         for path, parts in files.items():
             parts.sort()
             source = "".join(t for _, _, t in parts)
@@ -65,6 +75,23 @@ class APIKG:
                 for name in re.findall(r"^\s*(?:class|def|async def)\s+([A-Za-z_]\w*)", text, re.M):
                     kg.defined_in_doc[name].add(did)
         return kg
+
+    def _add_class_xml(self, xml: str, path: str, chunk_ids: List[str]):
+        """Parse one Godot class-reference XML file (regex, so split/partial files still work)."""
+        m = re.search(r'<class\s+name="([^"]+)"(?:\s+inherits="([^"]+)")?', xml)
+        if not m:
+            return
+        cls, base = m.group(1), m.group(2)
+        self.classes[cls].add(path)
+        if base:
+            self.bases[cls].add(base)
+        for tag in ("method", "member", "signal"):
+            for name in re.findall(rf'<{tag}\s+name="([^"]+)"', xml):
+                if not name.startswith("_"):
+                    self.methods[name].add(cls)
+        for did in chunk_ids:
+            self.defined_in_doc[cls].add(did)
+        self.files_parsed += 1
 
     def _visit(self, tree: ast.AST, module: str):
         for node in tree.body if isinstance(tree, ast.Module) else []:
@@ -146,6 +173,9 @@ def kg_repair(query: str, title: str, top_docs: List[str], kg: APIKG, df: Counte
     owners: Set[str] = set()
     present = set()
     for ident in identifiers(query):
+        parts = [p for p in re.split(r"\.|::|->", ident.lstrip("@$")) if p]
+        if len(parts) >= 2 and parts[-2] in kg.classes:   # 'Class.member': the user named the class
+            owners.add(parts[-2])
         r = kg.resolve(ident)
         if not r:
             continue
@@ -160,6 +190,11 @@ def kg_repair(query: str, title: str, top_docs: List[str], kg: APIKG, df: Counte
                 owners.update(kg.methods[name])
     if not owners:
         return query
+    for cls in list(owners):                              # inherited members: up to two base levels
+        frontier = set(kg.bases.get(cls, ()))
+        for _ in range(2):
+            owners |= frontier
+            frontier = {b for f in frontier for b in kg.bases.get(f, ())} - owners
     counts: Counter = Counter()
     for d in top_docs:
         seen = set()

@@ -1,7 +1,7 @@
-**KG near-miss repair** (Coverage@20; langchain, yolo; n=260). HS = near-miss hint (right class, wrong member). † vs HS, ‡ vs HS+API-PRF, p<0.05.
+**KG near-miss repair** (Coverage@20; godot, langchain, yolo; n=359). HS = near-miss hint (right class, wrong member). † vs HS, ‡ vs HS+API-PRF, p<0.05.
 
 | Retriever | H1 prose | HS near-miss | HS+API-PRF | HS+KG-repair | H3 oracle |
 |---|---|---|---|---|---|
-| bm25 | 0.389 | 0.445 | 0.472 | 0.453 | 0.579 |
-| dense | 0.344 | 0.391 | 0.389 | 0.394 | 0.427 |
-| hybrid | 0.460 | 0.513 | 0.489 | 0.518 | 0.620 |
+| bm25 | 0.349 | 0.404 | 0.434† | 0.414† | 0.541 |
+| dense | 0.338 | 0.373 | 0.371 | 0.373 | 0.418 |
+| hybrid | 0.439 | 0.480 | 0.468 | 0.486 | 0.592 |
