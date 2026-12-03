@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.npy
+results/variants_*.json
+
+# private: outreach drafts and contact lists never go public
+outreach/
+.claude/
+results/run_log*.txt
