@@ -110,8 +110,20 @@ def api_prf(query: str, title: str, top_docs: List[str], vocab: CorpusVocab,
               if c >= min_docs and i not in present and vocab.df.get(i, 0) < max_df
               and (not filtered or looks_like_api(i))]
     terms = [i for _, i in sorted(scored, reverse=True)[:n_terms]]
+    return inject_terms(query, title, terms)
+
+
+def inject_terms(query: str, title: str, terms: List[str]) -> str:
+    """Insert expansion terms without adding any other text to the query.
+
+    If the query still begins with the original title (H1/H2 keep it), the terms go right
+    after it; otherwise (e.g. H0, whose title had its API names stripped) they go first.
+    The original title is NEVER re-inserted: doing so would leak the API names that the
+    hint level removed.
+    """
     if not terms:
         return query
     t = plain(title)
-    rest = query[len(t):].strip() if query.startswith(t) else query
-    return f"{t} {' '.join(terms)} {rest}"
+    if t and query.startswith(t):
+        return f"{t} {' '.join(terms)} {query[len(t):].strip()}"
+    return f"{' '.join(terms)} {query}"

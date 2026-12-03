@@ -26,7 +26,7 @@ from src.retrievers import CACHE, BM25Retriever, DenseRetriever, rrf
 
 TOPK = 10
 PRF_K = 10
-EXAMPLE = ("langchain", "78503869", "H0")   # RunnableSequences example from the paper
+EXAMPLE = ("godot", "78288487", "H0")   # TileMap/Camera2D example from the paper
 LEVEL_LABELS = {
     "H0": "H0 · no API names",
     "H1": "H1 · prose only (code removed)",
@@ -42,7 +42,7 @@ SYSTEMS = [("bm25", "BM25 (identifier-aware)", "#2a78d6"),
 
 
 def available_domains():
-    order = ["langchain", "godot", "yolo", "laravel", "angular"]
+    order = ["godot", "langchain", "yolo", "laravel", "angular"]
     doms = [d for d in order if any(CACHE.glob(f"freshstack_{d}__*.npy"))]
     return doms or ["yolo"]
 
@@ -135,8 +135,9 @@ technical-documentation corpus as API names are removed, added, or made misleadi
 ✓ marks a retrieved document that supports one of the answer's facts (nuggets).
 Paper results and code: [github.com/HarikaPotluri/api-hint-retrieval](https://github.com/HarikaPotluri/api-hint-retrieval)
 
-**Try this:** the preselected LangChain question at *H0 (no API names)* with API-PRF **Off**: hybrid finds none of the three nuggets.
-Switch API-PRF to **Selective**: it recovers `RunnableSequences` and finds two of three, as many as the oracle."""
+**Try this:** the preselected Godot question ("Jitter when moving camera over tileset map") at *H0 (no API names)*
+with API-PRF **Off**: no retriever finds either of its two nuggets in the top 10. Switch API-PRF to **Selective**:
+it adds `TileMap`, `Camera2D` and `TileSet`, and BM25 finds one of the two, more than BM25 finds with the full original question."""
 
 with gr.Blocks(title="API Hint Sensitivity Explorer") as demo:
     gr.Markdown(INTRO)

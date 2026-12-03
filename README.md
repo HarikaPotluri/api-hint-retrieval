@@ -10,9 +10,11 @@ It builds on the [FreshStack](https://arxiv.org/abs/2504.13128) benchmark (NeurI
 1. **Which retriever wins flips with the question's API vocabulary.** With no API names (H0), dense retrieval beats BM25 by 6.5 points of Coverage@20 (p < 0.01). The two tie at about 3–4 API names (H1, p = 0.67). BM25 leads by 6 points on the original questions (p = 0.01) and by 12 points with the exact API named (H3, p < 0.001).
 2. **BM25 is about 2.4× as hint-sensitive as dense retrieval:** +0.32 vs +0.13 Coverage@20 from H0 to H3. **Hybrid fusion is significantly best at every hint level.**
 3. **Partial API knowledge still helps.** A *near-miss* hint (the right class with the wrong member, e.g. `move_and_collide` for `move_and_slide`) significantly improves every retriever over prose alone (+4 to +6 points). An unrelated API hint slightly hurts, though not significantly.
-4. **Selective API-PRF fixes novice questions without hurting experts.** Mining API names from the top-ranked docs and injecting them into the query raises novice (H0) coverage significantly: hybrid +0.066 and BM25 +0.136, closing 25–42% of the gap to the oracle. Applying it to everyone hurts queries that already contain API names. Expanding *only when the query contains no API names* keeps the full gain on novice questions and changes nothing elsewhere.
-5. **Filtering matters.** Naive identifier feedback drifts toward URLs, file names and generic terms, and it is consistently worse than filtered API-PRF.
+4. **Selective API-PRF helps lexical search on novice questions without hurting experts, but adds little to hybrid retrieval.** Mining API names from the top-ranked docs and injecting them only when the query has none raises BM25 on hint-free questions by +9.2 points (p < 0.001), closing 28% of its gap to the oracle. Gains for dense (+0.6, p = 0.65) and hybrid (+1.3, p = 0.38) are not significant. Applied to everyone, expansion hurts queries that already contain API names (hybrid −3.4, p < 0.05).
+5. **Filtering helps but is not sufficient.** Naive identifier feedback drifts toward URLs, file names and generic terms, and in YOLO it even lowers hybrid coverage. Filtering reduces the damage on queries that already name APIs.
 6. **Caveat:** in the *unmodified* questions, the number of API names a developer wrote does not predict BM25's advantage (ρ ≈ 0). Real questions with few identifiers still carry lexical signals such as error messages and code fragments, which is why the controlled hint levels are needed.
+
+> **Correction (2026-12-04):** an earlier version of the expansion code re-inserted each question's *original* title into H0 queries, which leaked API names back in and inflated the API-PRF results (previously reported as +6.6 points for hybrid). This has been fixed (`src/expansion.py: inject_terms`), all PRF experiments have been re-run, and a regression test now guards against it (`tests/test_no_hint_leak.py`). Findings 1–3 were never affected.
 
 **Table 1.** Retrieval on FreshStack (godot, langchain, yolo; 359 queries) as API hints in the query vary. Micro-averaged over queries. Best per row and metric in **bold**; † = best is significantly better than the runner-up (paired randomization test, p < 0.05). Δ row = sensitivity (H3 − H0).
 
@@ -39,13 +41,13 @@ It builds on the [FreshStack](https://arxiv.org/abs/2504.13128) benchmark (NeurI
 
 | Retriever | Level | Base | +naive PRF | Δ | +filtered API-PRF | Δ | Gap closed | +selective | Δ |
 |---|---|---|---|---|---|---|---|---|---|
-| BM25 | H0 | 0.218 | 0.323 | +0.105† | 0.354 | +0.136† | +42% | 0.354 | +0.136† |
+| BM25 | H0 | 0.218 | 0.303 | +0.084† | 0.310 | +0.092† | +28% | 0.310 | +0.092† |
 | BM25 | H1 | 0.349 | 0.384 | +0.035† | 0.398 | +0.049† | +25% | 0.368 | +0.019† |
 | BM25 | H2 | 0.430 | 0.426 | -0.003 | 0.444 | +0.015 | +13% | 0.435 | +0.005 |
-| Dense | H0 | 0.284 | 0.319 | +0.036† | 0.322 | +0.039† | +29% | 0.322 | +0.039† |
+| Dense | H0 | 0.284 | 0.295 | +0.011 | 0.290 | +0.006 | +5% | 0.290 | +0.006 |
 | Dense | H1 | 0.338 | 0.353 | +0.014 | 0.355 | +0.016 | +20% | 0.343 | +0.005 |
 | Dense | H2 | 0.367 | 0.358 | -0.009 | 0.364 | -0.003 | -6% | 0.369 | +0.002 |
-| Hybrid | H0 | 0.334 | 0.388 | +0.054† | 0.400 | +0.066† | +25% | 0.400 | +0.066† |
+| Hybrid | H0 | 0.334 | 0.341 | +0.007 | 0.347 | +0.013 | +5% | 0.347 | +0.013 |
 | Hybrid | H1 | 0.439 | 0.409 | -0.030† | 0.425 | -0.014 | -9% | 0.440 | +0.002 |
 | Hybrid | H2 | 0.503 | 0.448 | -0.055† | 0.469 | -0.034† | -38% | 0.502 | -0.000 |
 
