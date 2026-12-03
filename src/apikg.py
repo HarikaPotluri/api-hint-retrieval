@@ -134,6 +134,46 @@ class APIKG:
         return None
 
 
+def kg_repair(query: str, title: str, top_docs: List[str], kg: APIKG, df: Counter, n_docs: int,
+              n_terms: int = 3, min_docs: int = 2, max_df: float = 0.05) -> str:
+    """Near-miss repair: for API entities the query names, find *other members of the same
+    classes* (member-of edges) that appear in the first-pass results, and add the best ones.
+
+    A query naming `CharacterBody2D.move_and_collide` when the answer needs `move_and_slide`
+    gets the right class's other members as candidates; feedback documents pick among them.
+    Uses only the query, the graph, and the first-pass results (no answer information).
+    """
+    owners: Set[str] = set()
+    present = set()
+    for ident in identifiers(query):
+        r = kg.resolve(ident)
+        if not r:
+            continue
+        kind, name, own = r
+        present.add(name)
+        if kind == "class":
+            owners.add(name)
+        elif kind == "method":
+            if own:
+                owners.add(own)
+            elif len(kg.methods.get(name, ())) <= 5:      # ambiguous names: only small owner sets
+                owners.update(kg.methods[name])
+    if not owners:
+        return query
+    counts: Counter = Counter()
+    for d in top_docs:
+        seen = set()
+        for ident in identifiers(d[:4000]):
+            r = kg.resolve(ident)
+            if r and r[0] == "method" and r[1] not in present and len(r[1]) >= 4 \
+                    and kg.methods.get(r[1], set()) & owners:
+                seen.add(r[1])
+        counts.update(seen)
+    scored = sorted(((c * math.log((n_docs + 1) / (df.get(m, 0) + 1)), m) for m, c in counts.items()
+                     if c >= min_docs and df.get(m, 0) < max_df * n_docs), reverse=True)
+    return inject_terms(query, title, [m for _, m in scored[:n_terms]])
+
+
 def kg_prf(query: str, title: str, top_docs: List[str], kg: APIKG, df: Counter, n_docs: int,
            n_terms: int = 5, min_docs: int = 2, max_df: float = 0.01, neighbors: bool = True) -> str:
     """KG-guided expansion: keep only feedback identifiers that are API entities defined in the
