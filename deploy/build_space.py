@@ -3,7 +3,7 @@
     python deploy/build_space.py                      # build ./space_build only
     python deploy/build_space.py --push <hf-username> # build and upload to huggingface.co/spaces/<user>/api-hint-explorer
 
-Before --push, log in once with your own token:  huggingface-cli login
+Before --push, log in once with your own token:  hf auth login
 The Space ships the precomputed bge-small document embeddings, so it starts in about 2 minutes
 instead of re-embedding ~100k chunks.
 """

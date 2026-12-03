@@ -14,3 +14,4 @@ results/run_log*.txt
 paper/
 paper_overleaf.zip
 space_build/
+results/*.log
